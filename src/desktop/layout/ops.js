@@ -142,3 +142,54 @@ export function fitToScreen(layout, rows, cols) {
 	}
 	return { ...layout, desktop: { items } }
 }
+
+// the icons in the order Windows reads a desktop: down each column, then the next column
+export function inOrder(items) {
+	return [...items].sort((a, b) => a.col - b.col || a.row - b.row)
+}
+
+/**
+ * Auto arrange: the icons packed down the columns from the top left, in their order, no gaps.
+ * @param {object[]} items the desktop's items
+ * @param {number} rows rows on screen
+ * @returns {object[]} the items on their packed cells
+ */
+export function packItems(items, rows) {
+	return inOrder(items).map((item, index) => ({ ...item, col: Math.floor(index / rows), row: index % rows }))
+}
+
+/**
+ * An icon dropped on a cell while Auto arrange is on: it takes that place in the order and the
+ * others make room, as on Windows; dropped past the last icon it goes last.
+ * @param {object} layout the account's layout
+ * @param {string} id the icon moved
+ * @param {{col: number, row: number}} cell where it was dropped
+ * @param {number} rows rows on screen
+ * @returns {object} a new layout
+ */
+export function autoMove(layout, id, cell, rows) {
+	const order = inOrder(layout.desktop.items)
+	const from = order.findIndex(item => item.id === id)
+	if (from < 0)
+		return layout
+	const [moving] = order.splice(from, 1)
+	order.splice(Math.min(Math.max(0, cell.col * rows + cell.row), order.length), 0, moving)
+	return { ...layout, desktop: { items: order.map((item, index) => ({ ...item, col: Math.floor(index / rows), row: index % rows })) } }
+}
+
+/**
+ * Sort by, as on Windows: the icons laid out again, column after column, in that order.
+ * @param {object[]} items the desktop's items
+ * @param {'name'|'type'} by the order
+ * @param {(item: object) => {name: string, type: number}} describe an icon's name and type rank
+ * @param {number} rows rows on screen
+ * @returns {object[]} the items on their new cells
+ */
+export function sortItems(items, by, describe, rows) {
+	const sorted = [...items].sort((a, b) => {
+		const x = describe(a)
+		const y = describe(b)
+		return (by === 'type' ? x.type - y.type : 0) || x.name.localeCompare(y.name, undefined, { sensitivity: 'base', numeric: true })
+	})
+	return sorted.map((item, index) => ({ ...item, col: Math.floor(index / rows), row: index % rows }))
+}

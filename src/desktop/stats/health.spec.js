@@ -22,8 +22,8 @@ describe('the box\'s health in a few words', () => {
 		expect(health({ sample: sample(95), disks })).toMatchObject({ level: 'bad', words: 'A disk needs replacing', params: { disk: 'WD Red' } })
 	})
 
-	it('says when a pinned app is stopped', () => {
-		expect(health({ sample: sample(), stopped: ['Jellyfin'] })).toMatchObject({ level: 'warn', words: '{app} is stopped', params: { app: 'Jellyfin' } })
+	it('does not count a stopped app against the box: its icon says it is stopped', () => {
+		expect(health({ sample: sample(), stopped: ['Jellyfin'] })).toMatchObject({ level: 'ok', words: 'All good' })
 	})
 
 	it('says nothing it cannot know: no sample is not trouble', () => {

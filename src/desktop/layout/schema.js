@@ -33,6 +33,8 @@ export function emptyLayout() {
 		windows: {},
 		// the app opened when the account signs in, or none
 		startApp: null,
+		// the desktop's View menu, as on Windows: icons kept packed in order; icons shown at all
+		view: { autoArrange: false, icons: true },
 		// counted up by each save: a tab that kept an older count does not save over a newer desktop
 		rev: 0,
 	}
@@ -139,6 +141,12 @@ export function migrateLayout(raw) {
 		layout.seeded = true
 	if (Number.isInteger(value.rev) && value.rev > 0)
 		layout.rev = value.rev
+	if (isObject(value.view)) {
+		if (typeof value.view.autoArrange === 'boolean')
+			layout.view.autoArrange = value.view.autoArrange
+		if (typeof value.view.icons === 'boolean')
+			layout.view.icons = value.view.icons
+	}
 	if (safeKey(value.startApp))
 		layout.startApp = value.startApp
 	if (isObject(value.windows)) {

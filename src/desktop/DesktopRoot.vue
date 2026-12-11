@@ -12,13 +12,14 @@
 
 		<DesktopWidgets v-if="!isPhone && $store.getters.isAdmin" @count="count => { widgetCount = count }" />
 
-		<DesktopGrid v-if="!isPhone" :badges="badges" :catalog="byRef" :folders="layout.folders" :items="shownItems" :rows="rows" :selected="selected" :tabs="tabs" @dragging="on => wm.setDragging(on)"
-			@into="(folderRef, ref) => change(addToFolder(layout, folderRef, ref))" @menu="openItemMenu" @move="(id, cell) => change(moveItem(layout, id, cell))"
+		<DesktopGrid v-if="!isPhone && layout.view.icons" :badges="badges" :catalog="byRef" :folders="layout.folders" :items="shownItems" :rows="rows" :selected="selected" :tabs="tabs" @dragging="on => wm.setDragging(on)"
+			@into="(folderRef, ref) => change(addToFolder(layout, folderRef, ref))" @menu="openItemMenu" @move="moveIcon"
 			@open="openItem" @select="id => { selected = id; closeMenus() }" />
 
 		<DesktopWindow v-for="win in wm.list" :key="win.id" :focused="wm.top() === win.id" :open-tab="openTab" :phone="isPhone" :win="titled(win)" :wm="wm">
 			<FilesWindowBody v-if="win.kind === 'files'" :active="wm.top() === win.id && !win.min" @close="wm.close(win.id)" />
-			<SystemMonitor v-else-if="win.kind === 'monitor'" :can-write="$store.getters.canWrite" :gpu-apps="gpuApps" :stats="stats" :titles="titles" :usage="appUsage" />
+			<TaskManager v-else-if="win.kind === 'monitor'" :can-write="$store.getters.canWrite" :catalog="catalog" :stats="stats" :updating="updating" :usage="appUsage"
+				@install="openToolById('appstore')" @manage="manage" @menu="(app, pos) => openAppMenu(app, pos, { where: 'taskmanager' })" @open="openApp" @open-tool="openToolById" />
 			<div v-else-if="win.kind === 'folder' && layout.folders[win.ref]" class="dk-folder-body">
 				<DesktopIcon v-for="app in folderApps(win.ref)" :key="app.ref" :app="app" :badge="badges[app.ref] || null" :size="52" :tab="Boolean(tabs[app.ref])"
 					@keydown.enter.prevent="openApp(app)" @menu="pos => openAppMenu(app, pos, { where: 'folder', folderRef: win.ref })" @open="openApp(app)" />
@@ -51,13 +52,14 @@ import { defineAsyncComponent, markRaw } from 'vue'
 import { createPoller } from '@/components/Stats/poller'
 import { colourOf } from '@/components/wallpaper/wallpaperUtils'
 import events from '@/events/events'
+import { pageAddress } from '@/router/pageTabs'
 import { badgeFor } from './apps/badges'
 import { cachedCatalog, loadCatalog } from './apps/catalog'
 import { launch, opensInTab } from './apps/launch'
 import { forgetRefusal } from './apps/refusals'
 import { openTool } from './apps/tools'
 import { exportLayout, importLayout } from './layout/file'
-import { addToFolder, fitToScreen, gridRows, makeFolder, moveItem, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, unpin } from './layout/ops'
+import { addToFolder, autoMove, fitToScreen, gridRows, makeFolder, moveItem, packItems, pin, placeItem, removeFromFolder, removeItem, renameFolder, setOpenIn, sortItems, unpin } from './layout/ops'
 import { emptyLayout, pruneLayout } from './layout/schema'
 import { seedLayout } from './layout/seed'
 import { createSaver, flushLayout, loadLayout, newerLayout } from './layout/store'
@@ -69,7 +71,7 @@ import DeskClock from './ui/DeskClock.vue'
 import DesktopGrid, { CELL_H, CELL_W } from './ui/DesktopGrid.vue'
 import DesktopIcon from './ui/DesktopIcon.vue'
 import { accentFrom, averageColour, deviceEnv, lightMode, readLook, saveLook } from './ui/look'
-import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, phoneMenu, powerMenu } from './ui/menus'
+import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, phoneMenu, powerMenu, sortMenu, viewMenu } from './ui/menus'
 import NightScene from './ui/NightScene.vue'
 import Taskbar from './ui/Taskbar.vue'
 import ThisBoxPanel from './ui/ThisBoxPanel.vue'
@@ -96,7 +98,7 @@ export default {
 		Taskbar,
 		ThisBoxPanel,
 		// opened on demand: not in the first load
-		SystemMonitor: defineAsyncComponent(() => import('./ui/SystemMonitor.vue')),
+		TaskManager: defineAsyncComponent(() => import('./taskmanager/TaskManager.vue')),
 		ContextMenu: defineAsyncComponent(() => import('./ui/ContextMenu.vue')),
 		PhoneHome: defineAsyncComponent(() => import('./ui/PhoneHome.vue')),
 		NoticeBell: defineAsyncComponent(() => import('./ui/NoticeBell.vue')),
@@ -236,14 +238,16 @@ export default {
 		shownItems() {
 			if (this.isPhone)
 				return this.layout.desktop.items
+			// Auto arrange: packed down the columns, so a smaller window reflows them as Windows does
+			if (this.layout.view.autoArrange)
+				return packItems(this.layout.desktop.items, this.rows)
 			return fitToScreen(this.layout, this.rows, this.columns()).desktop.items
 		},
-		// the box's health in words: its figures, its disks, the pinned apps that are stopped
+		// the box's health in words: its figures and its disks
 		boxHealth() {
 			if (!this.stats.available)
 				return null
-			const stopped = this.pinnedApps.filter(app => app.kind === 'app' && app.status === 'stopped').map(app => app.title)
-			return health({ sample: this.stats.sample, disks: this.stats.disks, stopped, stale: this.stats.stale })
+			return health({ sample: this.stats.sample, disks: this.stats.disks, stale: this.stats.stale })
 		},
 		titles() {
 			return Object.fromEntries(this.catalog.filter(app => app.kind === 'app').map(app => [app.ref, app.title]))
@@ -288,7 +292,7 @@ export default {
 				this.change({ ...this.layout, wallpaper: 'mine' })
 			}
 		},
-		// app usage every 5 s while the System monitor is open, every 30 s for the panel otherwise
+		// app usage every 5 s while the Task Manager is open, every 30 s for the panel otherwise
 		monitorOpen(open) {
 			this.appUsage.start(open ? 5000 : 30000)
 		},
@@ -609,6 +613,9 @@ export default {
 				this.layout = next
 		},
 		change(next) {
+			// with Auto arrange on, what is saved is what is shown: no gaps, in order
+			if (next.view?.autoArrange && !this.isPhone)
+				next = { ...next, desktop: { ...next.desktop, items: packItems(next.desktop.items, this.rows) } }
 			this.layout = next
 			this.saver.save(next)
 		},
@@ -857,7 +864,21 @@ export default {
 		},
 		openMonitor() {
 			if (this.stats.available)
-				this.openWindow({ ref: 'tool:monitor', title: this.$t('System monitor'), kind: 'monitor' })
+				this.openWindow({ ref: 'tool:monitor', title: this.$t('Task Manager'), kind: 'monitor' })
+		},
+		// a tool's own page (App Store, Terminal, Logs…) in a desktop window
+		openPageWindow(page) {
+			const tool = this.byRef[`tool:${page}`]
+			this.openWindow({ ref: `tool:${page}`, title: tool ? this.$t(tool.title) : page, kind: 'page', url: pageAddress(page) })
+		},
+		// a tool by its id, opened as its icon would be (in a window, or on a tab when so chosen)
+		openToolById(id) {
+			const tool = this.byRef[`tool:${id}`]
+			if (tool)
+				this.openApp(tool)
+		},
+		moveIcon(id, cell) {
+			this.change(this.layout.view.autoArrange ? autoMove(this.layout, id, cell, this.rows) : moveItem(this.layout, id, cell))
 		},
 		openTab(url) {
 			window.open(url, '_blank', 'noreferrer')
@@ -868,7 +889,7 @@ export default {
 				openTab: this.openTab,
 				goTo: url => window.location.assign(url),
 				emit: (event, payload) => this.$EventBus.$emit(event, payload),
-				openTool: id => openTool(id, { openFiles: this.openFiles, homeShowFiles: this.homeShowFiles, openMonitor: this.openMonitor, store: this.$store, buefy: this.$buefy, eventBus: this.$EventBus }),
+				openTool: id => openTool(id, { openFiles: this.openFiles, homeShowFiles: this.homeShowFiles, openMonitor: this.openMonitor, openPageWindow: this.openPageWindow, store: this.$store, buefy: this.$buefy, eventBus: this.$EventBus }),
 				canWrite: this.$store.getters.canWrite,
 				preference: { exceptions: this.$store.state.appLaunchExceptions || [] },
 			})
@@ -1031,7 +1052,8 @@ export default {
 				case 'more':
 					// once the click that chose it is over: that click, reaching the desktop, closes menus
 					setTimeout(() => {
-						this.menu = { rows: arg === 'app' ? appMoreMenu(target.app) : appsMenu(), x, y, target }
+						const sub = { app: () => appMoreMenu(target.app), view: () => viewMenu(layout), sort: () => sortMenu() }[arg] || appsMenu
+						this.menu = { rows: sub(), x, y, target }
 					})
 					return
 				case 'extra':
@@ -1056,8 +1078,12 @@ export default {
 					return this.removeFolder(target.item)
 				case 'newFolder':
 					return this.change(makeFolder(layout, this.$t('New folder'), [], target.cell, this.rows).layout)
-				case 'arrange':
-					return this.arrange()
+				case 'view':
+					return this.change({ ...layout, view: { ...layout.view, [arg]: !layout.view[arg] } })
+				case 'sort':
+					return this.sortBy(arg)
+				case 'refresh':
+					return this.reloadCatalog()
 				case 'wallpaper':
 					// the night scene gives way only when a wallpaper is actually chosen (watch below)
 					this.awaitingWallpaper = true
@@ -1088,15 +1114,16 @@ export default {
 			this.wm.keepOnly(new Set(this.wm.list.map(win => win.ref).filter(ref => ref !== item.ref)))
 			this.change({ ...next, folders })
 		},
-		// every icon by its name, column after column; folders first
-		arrange() {
-			const name = item => item.kind === 'folder' ? this.layout.folders[item.ref]?.name || '' : this.byRef[item.ref]?.title || ''
-			const sorted = [...this.layout.desktop.items].sort((a, b) =>
-				(a.kind === 'folder' ? 0 : 1) - (b.kind === 'folder' ? 0 : 1) || name(a).localeCompare(name(b)))
-			let next = { ...this.layout, desktop: { items: [] } }
-			for (const item of sorted)
-				next = placeItem(next, item, undefined, this.rows)
-			this.change(next)
+		// Sort by, as on Windows: by name, or by type (folders, then apps, then links, then tools) and name
+		sortBy(by) {
+			const types = { folder: 0, app: 1, link: 2, tool: 3 }
+			const describe = (item) => {
+				if (item.kind === 'folder')
+					return { name: this.layout.folders[item.ref]?.name || '', type: 0 }
+				const app = this.byRef[item.ref]
+				return { name: app ? (app.kind === 'tool' ? this.$t(app.title) : app.title) : '', type: types[app?.kind] ?? 4 }
+			}
+			this.change({ ...this.layout, desktop: { ...this.layout.desktop, items: sortItems(this.layout.desktop.items, by, describe, this.rows) } })
 		},
 	},
 }

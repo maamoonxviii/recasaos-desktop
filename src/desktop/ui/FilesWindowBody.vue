@@ -1,6 +1,7 @@
 <template>
-	<div class="dk-files">
-		<FilePanel @close="$emit('close')" />
+	<!-- file-panel: the class the dashboard's Files styles are written under (its pop-up has it) -->
+	<div class="dk-files file-panel">
+		<FilePanel ref="panel" @close="$emit('close')" />
 	</div>
 </template>
 
@@ -45,6 +46,9 @@ export default {
 	mounted() {
 		// as FilesTab: the lists measure themselves once shown
 		this.$nextTick(() => this.$EventBus.$emit(events.AFTER_FILES_ENTER))
+		// FilePanel opens its first folder at the second of two init() calls: its own, once it knows
+		// the root, and the opener's (Home's showFiles). Without this one it never opens a folder.
+		this.$refs.panel?.init?.()
 	},
 	beforeUnmount() {
 		for (const name of GUARDED) {
@@ -70,6 +74,8 @@ export default {
 	display: flex;
 	overflow: hidden;
 	background: var(--casa-surface, #fff);
+	/* the dashboard's own text colour: the desktop's light ink is for its dark glass */
+	color: rgb(74 74 74);
 	border-radius: 0 0 12px 12px;
 }
 

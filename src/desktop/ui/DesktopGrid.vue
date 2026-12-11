@@ -3,7 +3,7 @@
 		<div v-for="item in shown" :key="item.id" class="dk-cell" :class="{ 'is-dragged': drag && drag.id === item.id && drag.moved }"
 			:data-id="item.id" :style="cellStyle(item)" @dragstart.prevent @pointerdown="down($event, item)">
 			<DesktopIcon :app="item.kind === 'app' ? catalog[item.ref] : null" :badge="badges[item.ref] || null" :folder="folderOf(item)" :selected="selected === item.id" :tab="item.kind === 'app' && Boolean(tabs[item.ref])"
-				@menu="$emit('menu', item, $event)" @open="$emit('open', item)" @select="$emit('select', item.id)" />
+				@menu="$emit('menu', item, $event)" @open="$emit('open', item)" @select="clicked(item)" />
 		</div>
 	</div>
 </template>
@@ -59,6 +59,12 @@ export default {
 		this.stopListening()
 	},
 	methods: {
+		// a folder opens at one click, as on a phone or a Mac's Dock; an app is selected, and opens at two
+		clicked(item) {
+			this.$emit('select', item.id)
+			if (item.kind === 'folder')
+				this.$emit('open', item)
+		},
 		folderOf(item) {
 			if (item.kind !== 'folder')
 				return null

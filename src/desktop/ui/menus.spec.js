@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLayout } from '../layout/schema'
-import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, powerMenu } from './menus'
+import { appMenu, appMoreMenu, appsMenu, deskMenu, folderMenu, powerMenu, sortMenu, viewMenu } from './menus'
 
 const jellyfin = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app' }
 const files = { ref: 'tool:files', title: 'Files', kind: 'tool' }
@@ -13,8 +13,13 @@ describe('the menu of an app', () => {
 		expect(radios.map(row => [row.action, row.checked])).toEqual([['openIn:window', false], ['openIn:tab', true], ['openIn:self', false]])
 	})
 
-	it('has no way to open a tool other than its own', () => {
-		expect(appMenu(files, emptyLayout(), { where: 'desktop' }).some(row => row.kind === 'radio')).toBe(false)
+	it('offers a tool with a page of its own a window or a tab, and a tool without one neither', () => {
+		const withPage = { ...files, raw: { id: 'files', page: 'files' } }
+		const layout = { ...emptyLayout(), openIn: { default: 'window', apps: { 'tool:files': 'tab' } } }
+		expect(appMenu(withPage, layout, { where: 'desktop' }).filter(row => row.kind === 'radio').map(row => [row.action, row.checked]))
+			.toEqual([['openIn:window', false], ['openIn:tab', true]])
+		const monitor = { ref: 'tool:monitor', title: 'Task Manager', kind: 'tool', raw: { id: 'monitor', page: null } }
+		expect(appMenu(monitor, emptyLayout(), { where: 'desktop' }).some(row => row.kind === 'radio')).toBe(false)
 	})
 
 	it('pins or unpins it from the taskbar', () => {
@@ -117,5 +122,22 @@ describe('the menu of the desktop', () => {
 		const layout = emptyLayout()
 		expect(deskMenu(layout, [], { owner: true }).map(row => row.action)).toContain('more:apps')
 		expect(deskMenu(layout, [], { owner: false }).map(row => row.action)).not.toContain('more:apps')
+	})
+})
+
+describe('the desktop\'s View and Sort by menus, as on Windows', () => {
+	it('opens them from the desktop\'s menu', () => {
+		const rows = deskMenu(emptyLayout(), [])
+		expect(rows.filter(row => row.sub).map(row => row.action)).toEqual(['more:view', 'more:sort'])
+		expect(actions(rows)).toContain('refresh')
+	})
+
+	it('ticks Auto arrange and Show desktop icons as they are', () => {
+		const layout = { ...emptyLayout(), view: { autoArrange: true, icons: false } }
+		expect(viewMenu(layout).filter(row => row.kind === 'check').map(row => [row.action, row.checked])).toEqual([['view:autoArrange', true], ['view:icons', false]])
+	})
+
+	it('sorts by name or by type', () => {
+		expect(actions(sortMenu())).toEqual(['sort:name', 'sort:type'])
 	})
 })

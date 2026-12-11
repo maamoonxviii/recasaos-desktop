@@ -128,3 +128,28 @@ describe('a window on the desktop', () => {
 		expect(setup().wrapper.find('iframe').attributes('allow')).toBe('autoplay; fullscreen; clipboard-write')
 	})
 })
+
+describe('a tool\'s own page in a window', () => {
+	it('shows the page in a frame and closes when the page leaves its address', async () => {
+		const wm = createWindowManager({ width: 1440, height: 900 })
+		wm.open({ ref: 'tool:terminal', title: 'Terminal', kind: 'page', url: '/#/terminal' })
+		const wrapper = mount(DesktopWindow, {
+			props: { win: wm.list[0], wm, focused: true, openTab: vi.fn() },
+			global: { plugins: [Buefy, i18n], mocks: { $store: { getters: { canWrite: true } } } },
+		})
+		const frame = wrapper.find('iframe')
+		expect(frame.attributes('src')).toBe('/#/terminal')
+		const listeners = {}
+		const view = {
+			location: { hash: '#/terminal' },
+			addEventListener: (name, fn) => {
+				listeners[name] = fn
+			},
+		}
+		wrapper.vm.watchPage({ target: { contentWindow: view } })
+		expect(wm.list).toHaveLength(1)
+		view.location.hash = '#/'
+		listeners.hashchange()
+		expect(wm.list).toHaveLength(0)
+	})
+})

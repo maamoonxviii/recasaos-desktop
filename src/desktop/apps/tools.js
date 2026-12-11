@@ -4,14 +4,14 @@ import { assetUrl } from '@/plugins/assetUrl'
 import { openPage } from '@/router/pageTabs'
 
 const TOOLS = [
-	{ id: 'files', title: 'Files', icon: () => assetUrl('/img/app/files.svg'), may: g => g.canReadModule('files') },
-	{ id: 'appstore', title: 'App Store', icon: () => assetUrl('/img/app/appstore.svg'), may: g => g.canWrite },
-	{ id: 'terminal', title: 'Terminal', glyph: 'console', may: g => g.canWrite },
-	{ id: 'logs', title: 'Logs', icon: () => assetUrl('/img/app/logs.svg'), may: g => g.canWrite },
+	{ id: 'files', page: 'files', title: 'Files', icon: () => assetUrl('/img/app/files.svg'), may: g => g.canReadModule('files') },
+	{ id: 'appstore', page: 'appstore', title: 'App Store', icon: () => assetUrl('/img/app/appstore.svg'), may: g => g.canWrite },
+	{ id: 'terminal', page: 'terminal', title: 'Terminal', glyph: 'console', may: g => g.canWrite },
+	{ id: 'logs', page: 'logs', title: 'Logs', icon: () => assetUrl('/img/app/logs.svg'), may: g => g.canWrite },
 	{ id: 'storage', title: 'Storage', glyph: 'harddisk', may: g => g.canReadModule('storage') },
-	{ id: 'monitor', title: 'System monitor', glyph: 'chart-line', may: g => g.canReadModule('system') },
-	{ id: 'stats', title: 'Statistics', icon: () => assetUrl('/img/app/stats.svg'), may: g => g.canReadModule('system') },
-	{ id: 'vms', title: 'Virtual Machines', icon: () => assetUrl('/img/app/vms.svg'), may: g => g.canReadModule('vm') },
+	{ id: 'monitor', title: 'Task Manager', glyph: 'chart-line', may: g => g.canReadModule('system') },
+	{ id: 'stats', page: 'stats', title: 'Statistics', icon: () => assetUrl('/img/app/stats.svg'), may: g => g.canReadModule('system') },
+	{ id: 'vms', page: 'vms', title: 'Virtual Machines', icon: () => assetUrl('/img/app/vms.svg'), may: g => g.canReadModule('vm') },
 ]
 
 /**
@@ -27,14 +27,15 @@ export function toolsFor(getters) {
 		kind: 'tool',
 		status: 'running',
 		url: null,
-		raw: { id: tool.id },
+		raw: { id: tool.id, page: tool.page || null },
 	}))
 }
 
 /**
- * Opens a tool the way the Classic dashboard does: its panel, or its page in a new tab.
+ * Opens a tool in the desktop: Files and the Task Manager in windows of their own, a tool with a
+ * page of its own (App Store, Terminal, Logs…) as that page in a window, Storage as its dialog.
  * @param {string} id the tool's id (the part after `tool:`)
- * @param {{ openFiles?: Function, homeShowFiles?: Function, openMonitor?: Function, store: object, buefy: object, eventBus: object }} ctx what the desktop has at hand
+ * @param {{ openFiles?: Function, homeShowFiles?: Function, openMonitor?: Function, openPageWindow?: (page: string) => void, store: object, buefy: object, eventBus: object }} ctx what the desktop has at hand
  */
 export function openTool(id, ctx) {
 	switch (id) {
@@ -46,24 +47,19 @@ export function openTool(id, ctx) {
 			else
 				openPage('files')
 			break
+		// a tool with a page of its own opens it in a desktop window (the page in a frame)
 		case 'appstore':
-			openPage('appstore')
-			break
 		case 'terminal':
-			openPage('terminal')
-			break
-		// the dashboard's own openers are loaded when a tool is opened, not with the desktop
 		case 'logs':
-			import('@/components/Logs/entry').then(m => m.openLogs(ctx.buefy, ctx.store.state, {}))
+		case 'stats':
+		case 'vms':
+			if (ctx.openPageWindow)
+				ctx.openPageWindow(id)
+			else
+				openPage(id)
 			break
 		case 'storage':
 			ctx.eventBus.$emit('casaUI:openStorageManager')
-			break
-		case 'stats':
-			import('@/components/Stats/entry').then(m => m.openStatistics(ctx.buefy, ctx.store.state, {}))
-			break
-		case 'vms':
-			import('@/components/VirtualMachines/entry').then(m => m.openVirtualMachines(ctx.buefy, ctx.store.state))
 			break
 		case 'monitor':
 			ctx.openMonitor?.()

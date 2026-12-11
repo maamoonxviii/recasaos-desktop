@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import events from '@/events/events'
 import { emptyLayout } from '../layout/schema'
-import { launch, openMode, opensInTab } from './launch'
+import { launch, openMode, opensInTab, toolMode } from './launch'
 import { forgetRefusal, forgetRefusals, refusesFrame, rememberRefusal } from './refusals'
 
 const jellyfin = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running', url: 'http://box:8096/', raw: { name: 'jellyfin' } }
@@ -129,5 +129,26 @@ describe('which icons say that the app opens in a new tab', () => {
 		forgetRefusal(jellyfin.url)
 		expect(refusesFrame(jellyfin.url)).toBe(false)
 		expect(opensInTab(jellyfin, emptyLayout(), preference)).toBe(false)
+	})
+})
+
+describe('a tool in a window or on a tab', () => {
+	const terminal = { ref: 'tool:terminal', title: 'Terminal', kind: 'tool', status: 'running', url: null, raw: { id: 'terminal', page: 'terminal' } }
+	const onTab = { ...emptyLayout(), openIn: { default: 'window', apps: { 'tool:terminal': 'tab' } } }
+
+	it('opens in the desktop unless a tab was chosen for it', () => {
+		const ctx = context()
+		expect(launch(terminal, emptyLayout(), ctx)).toEqual({ opened: 'tool' })
+		expect(ctx.openTool).toHaveBeenCalledWith('terminal')
+		expect(launch(terminal, onTab, ctx)).toEqual({ opened: 'tab' })
+		expect(ctx.openTab.mock.calls[0][0]).toMatch(/#\/terminal$/)
+	})
+
+	it('marks a tool that opens on a tab, and never one without a page', () => {
+		expect(toolMode(onTab, terminal)).toBe('tab')
+		expect(opensInTab(terminal, onTab)).toBe(true)
+		expect(opensInTab(terminal, emptyLayout())).toBe(false)
+		const monitor = { ...terminal, ref: 'tool:monitor', raw: { id: 'monitor', page: null } }
+		expect(toolMode({ ...emptyLayout(), openIn: { default: 'window', apps: { 'tool:monitor': 'tab' } } }, monitor)).toBe('window')
 	})
 })

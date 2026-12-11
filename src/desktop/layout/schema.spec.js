@@ -19,6 +19,7 @@ describe('the desktop layout of an account', () => {
 			panels: { thisBox: { show: true, parts: { cpu: true, gpu: true, ram: true, disks: true, drives: true, net: true, top: true } } },
 			windows: {},
 			startApp: null,
+			view: { autoArrange: false, icons: true },
 			rev: 0,
 		})
 	})

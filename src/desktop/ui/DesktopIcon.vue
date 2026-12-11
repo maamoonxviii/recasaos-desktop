@@ -8,7 +8,10 @@
 		</span>
 		<span v-else-if="app" class="dk-icon-tile">
 			<AppTile :app="app" :size="size" />
-			<span v-if="badge" aria-hidden="true" class="dk-badge" :class="`is-${badge.kind}`"></span>
+			<!-- a stopped app needs no mark: its tile is grey -->
+			<span v-if="badge && badge.kind !== 'stopped'" aria-hidden="true" class="dk-badge" :class="`is-${badge.kind}`">
+				<svg v-if="badge.kind === 'update'" height="10" viewBox="0 0 12 12" width="10"><path d="M6 10V2.5M2.8 5.5 6 2.3l3.2 3.2" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg>
+			</span>
 			<span v-if="tab" aria-hidden="true" class="dk-tab-mark">
 				<svg height="9" viewBox="0 0 10 10" width="9"><path d="M3 1h6v6M9 1 1.5 8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg>
 			</span>
@@ -128,13 +131,15 @@ export default {
 	border: 1px solid rgb(var(--dk-ink) / 0.3);
 }
 
-.dk-badge.is-stopped {
-	border-radius: 3px;
-	background: var(--dk-muted);
-}
-
+/* an update is ready: a blue arrow up, as an update is shown on Windows and phones */
 .dk-badge.is-update {
-	background: var(--dk-accent);
+	top: -5px;
+	right: -5px;
+	width: 19px;
+	height: 19px;
+	display: grid;
+	place-items: center;
+	background: #2f7cf6;
 }
 
 .dk-badge.is-busy {

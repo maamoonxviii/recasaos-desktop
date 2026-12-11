@@ -48,3 +48,19 @@ describe('a right-click menu', () => {
 		wrapper.unmount()
 	})
 })
+
+describe('a menu\'s ticks and submenus', () => {
+	it('ticks a checked row with a check mark, says it is ticked, and marks a row that opens a submenu', () => {
+		const wrapper = mount(ContextMenu, { props: { rows: [
+			{ kind: 'check', label: 'Auto arrange icons', action: 'view:autoArrange', checked: true },
+			{ kind: 'check', label: 'Show desktop icons', action: 'view:icons', checked: false },
+			{ kind: 'item', label: 'View', action: 'more:view', sub: true },
+		], x: 10, y: 10 }, attachTo: document.body, global: { plugins: [i18n] } })
+		const checks = wrapper.findAll('[role="menuitemcheckbox"]')
+		expect(checks.map(row => row.attributes('aria-checked'))).toEqual(['true', 'false'])
+		expect(checks[0].find('.dk-menu-mark svg').exists()).toBe(true)
+		expect(checks[1].find('.dk-menu-mark svg').exists()).toBe(false)
+		expect(wrapper.find('.dk-menu-sub').exists()).toBe(true)
+		wrapper.unmount()
+	})
+})

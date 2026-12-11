@@ -18,3 +18,18 @@ describe('opening the dashboard\'s tools', () => {
 		expect(homeShowFiles).toHaveBeenCalledTimes(1)
 	})
 })
+
+describe('a tool with a page of its own', () => {
+	it('opens that page in a desktop window when the desktop offers one', async () => {
+		const openPageWindow = vi.fn()
+		for (const id of ['appstore', 'terminal', 'logs', 'stats', 'vms'])
+			openTool(id, { openPageWindow })
+		expect(openPageWindow.mock.calls.map(call => call[0])).toEqual(['appstore', 'terminal', 'logs', 'stats', 'vms'])
+	})
+
+	it('opens it on a tab without one', async () => {
+		const { openPage } = await import('@/router/pageTabs')
+		openTool('terminal', {})
+		expect(openPage).toHaveBeenCalledWith('terminal')
+	})
+})

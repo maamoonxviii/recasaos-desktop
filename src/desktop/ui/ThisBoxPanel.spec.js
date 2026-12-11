@@ -58,9 +58,9 @@ describe('the This box panel', () => {
 		expect(wrapper.emitted('parts')[0][0]).toEqual({ ...all, gpu: false })
 	})
 
-	it('opens the System monitor', async () => {
+	it('opens the Task Manager', async () => {
 		const wrapper = panel()
-		await wrapper.find('button[aria-label="Open System monitor"]').trigger('click')
+		await wrapper.find('button[aria-label="Open Task Manager"]').trigger('click')
 		expect(wrapper.emitted('openMonitor')).toHaveLength(1)
 	})
 

@@ -5,10 +5,13 @@
 			<div v-else-if="row.kind === 'head'" class="dk-menu-head">
 				{{ label(row) }}
 			</div>
-			<button v-else :aria-checked="row.kind === 'radio' ? String(row.checked) : undefined" class="dk-menu-row dk-hover"
-				:role="row.kind === 'radio' ? 'menuitemradio' : 'menuitem'" tabindex="-1" type="button" @click="$emit('pick', row.action)">
-				<span aria-hidden="true" class="dk-menu-mark">{{ row.checked ? '●' : '' }}</span>
+			<button v-else :aria-checked="marked(row) ? String(Boolean(row.checked)) : undefined" class="dk-menu-row dk-hover"
+				:role="row.kind === 'radio' ? 'menuitemradio' : row.kind === 'check' ? 'menuitemcheckbox' : 'menuitem'" tabindex="-1" type="button" @click="$emit('pick', row.action)">
+				<span aria-hidden="true" class="dk-menu-mark">
+					<svg v-if="row.checked" height="14" viewBox="0 0 16 16" width="14"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" /></svg>
+				</span>
 				<span>{{ label(row) }}</span>
+				<span v-if="row.sub" aria-hidden="true" class="dk-menu-sub">›</span>
 			</button>
 		</template>
 	</div>
@@ -47,6 +50,9 @@ export default {
 		document.removeEventListener('mousedown', this.outside, true)
 	},
 	methods: {
+		marked(row) {
+			return row.kind === 'radio' || row.kind === 'check'
+		},
 		label(row) {
 			return row.raw ? row.label : this.$t(row.label, row.params || {})
 		},
@@ -120,8 +126,16 @@ export default {
 	text-align: left;
 }
 
+.dk-menu-sub {
+	margin-left: auto;
+	opacity: 0.7;
+}
+
 .dk-menu-mark {
-	width: 14px;
+	width: 16px;
+	display: inline-flex;
+	align-items: center;
+	flex: none;
 	color: var(--dk-accent);
 }
 </style>

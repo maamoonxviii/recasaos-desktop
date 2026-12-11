@@ -15,11 +15,11 @@ export function diskStatus(disk) {
 }
 
 /**
- * @param {{ sample: object|null, disks?: object[], stopped?: string[], stale?: boolean }} input the latest sample,
- *   the disks (with a status), the titles of the account's pinned apps that are stopped
+ * @param {{ sample: object|null, disks?: object[], stale?: boolean }} input the latest sample and the
+ *   disks (with a status). A stopped app is no trouble of the box's: its icon says it is stopped.
  * @returns {{ level: 'ok'|'warn'|'bad', words: string, params: object }} what to say
  */
-export function health({ sample, disks = [], stopped = [], stale = false }) {
+export function health({ sample, disks = [], stale = false }) {
 	const failing = disks.find(disk => (disk.status ?? diskStatus(disk)) === 'failed')
 	if (failing)
 		return { level: 'bad', words: 'A disk needs replacing', params: { disk: failing.model || failing.name || '' } }
@@ -33,8 +33,6 @@ export function health({ sample, disks = [], stopped = [], stale = false }) {
 	const disk = sample?.disk
 	if (disk?.size && disk.used / disk.size * 100 >= FULL)
 		return { level: 'warn', words: 'Storage almost full', params: {} }
-	if (stopped.length)
-		return { level: 'warn', words: '{app} is stopped', params: { app: stopped[0] } }
 	if (cpu >= BUSY || ram >= BUSY)
 		return { level: 'warn', words: 'The box is busy', params: {} }
 	return { level: 'ok', words: 'All good', params: {} }

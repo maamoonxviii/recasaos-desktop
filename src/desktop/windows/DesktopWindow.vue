@@ -7,7 +7,7 @@
 					<svg aria-hidden="true" height="18" viewBox="0 0 24 24" width="18"><path d="M3 11.2 12 4l9 7.2V20H3z" fill="var(--dk-accent, #F2B54A)" /></svg>
 				</button>
 				<span class="dk-win-title">{{ win.title }}</span>
-				<button v-if="win.kind === 'app'" :aria-label="$t('Open in a new tab')" class="dk-win-btn dk-hover" :title="$t('Open in a new tab')"
+				<button v-if="win.kind === 'app' || win.kind === 'page'" :aria-label="$t('Open in a new tab')" class="dk-win-btn dk-hover" :title="$t('Open in a new tab')"
 					type="button" @click.stop="toTab" @pointerdown.stop>
 					<svg aria-hidden="true" height="13" viewBox="0 0 24 24" width="13"><path d="M14 4h6v6M20 4l-8 8M18 14v6H4V6h6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" /></svg>
 				</button>
@@ -32,6 +32,7 @@
 					</button>
 				</div>
 				<iframe v-else-if="win.kind === 'app'" allow="autoplay; fullscreen; clipboard-write" referrerpolicy="no-referrer" :src="win.url" :title="win.title"></iframe>
+				<iframe v-else-if="win.kind === 'page'" allow="clipboard-write; fullscreen" :src="win.url" :title="win.title" @load="watchPage"></iframe>
 				<slot v-else />
 			</div>
 			<span v-if="!win.max && !win.snap" aria-hidden="true" class="dk-win-grip" @pointerdown.stop="startResize"></span>
@@ -91,6 +92,23 @@ export default {
 				}
 			} catch {
 				// not an answer either way
+			}
+		},
+		// a page of the dashboard's own (App Store, Terminal…) closes its window when it leaves its
+		// address: its own close button sends it to the dashboard's home page, which has no place here
+		watchPage(event) {
+			const frame = event.target
+			const page = new URL(this.win.url, window.location.href).hash.split('?')[0]
+			try {
+				const view = frame.contentWindow
+				const left = () => {
+					if (view.location.hash.split('?')[0] !== page)
+						this.wm.close(this.win.id)
+				}
+				left()
+				view.addEventListener('hashchange', left)
+			} catch {
+				// not the dashboard's own origin after all: nothing to watch
 			}
 		},
 		toTab() {

@@ -5,9 +5,11 @@ import { describe, expect, it, vi } from 'vitest'
 import events from '@/events/events'
 import FilesWindowBody from './FilesWindowBody.vue'
 
+const inits = vi.hoisted(() => [])
+
 // the dashboard's file browser draws on a canvas at import: a stand-in here, the wrapper is what is tested
 vi.mock('@/components/filebrowser/FilePanel.vue', () => ({
-	default: { name: 'FilePanel', emits: ['close'], template: '<div class="file-panel-stub"><button class="close" @click="$emit(\'close\')" /></div>' },
+	default: { name: 'FilePanel', emits: ['close'], methods: { init() { inits.push('init') } }, template: '<div class="file-panel-stub"><button class="close" @click="$emit(\'close\')" /></div>' },
 }))
 
 function body(props = {}) {
@@ -22,6 +24,13 @@ describe('files in a window', () => {
 		await flushPromises()
 		expect(wrapper.find('.file-panel-stub').exists()).toBe(true)
 		expect($emit).toHaveBeenCalledWith(events.AFTER_FILES_ENTER)
+	})
+
+	it('asks the file browser for its first folder, as the Classic dashboard\'s opener does', async () => {
+		inits.length = 0
+		body()
+		await flushPromises()
+		expect(inits).toEqual(['init'])
 	})
 
 	it('closes when the file browser closes', async () => {

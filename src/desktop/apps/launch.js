@@ -2,6 +2,7 @@
 // chose for it; a tool through the dashboard; a stopped app through the dashboard's own launcher.
 import events from '@/events/events'
 import { shouldOpenInNewWindow } from '@/mixins/app/appLaunchPreference'
+import { pageAddress } from '@/router/pageTabs'
 import { refusesFrame } from './refusals'
 
 /**
@@ -16,6 +17,15 @@ export function openMode(layout, app) {
 	if (chosen)
 		return chosen
 	return app.kind === 'link' ? 'tab' : layout.openIn.default
+}
+
+/**
+ * @param {object} layout the account's layout
+ * @param {object} app a DesktopApp of kind 'tool'
+ * @returns {'window'|'tab'} where the tool opens: a tool with a page of its own may open in a tab
+ */
+export function toolMode(layout, app) {
+	return app.raw?.page && layout.openIn.apps[app.ref] === 'tab' ? 'tab' : 'window'
 }
 
 /**
@@ -44,7 +54,9 @@ export function opensIn(app, layout, preference) {
  * @returns {boolean} whether its icon should say that it opens in a new tab
  */
 export function opensInTab(app, layout, preference) {
-	if (!app || app.kind === 'tool' || !app.url || (app.kind === 'app' && app.status === 'stopped'))
+	if (app?.kind === 'tool')
+		return toolMode(layout, app) === 'tab'
+	if (!app || !app.url || (app.kind === 'app' && app.status === 'stopped'))
 		return false
 	return opensIn(app, layout, preference) === 'tab'
 }
@@ -60,6 +72,10 @@ export function opensInTab(app, layout, preference) {
  */
 export function launch(app, layout, ctx) {
 	if (app.kind === 'tool') {
+		if (toolMode(layout, app) === 'tab') {
+			ctx.openTab(pageAddress(app.raw.page))
+			return { opened: 'tab' }
+		}
 		ctx.openTool(app.raw.id)
 		return { opened: 'tool' }
 	}

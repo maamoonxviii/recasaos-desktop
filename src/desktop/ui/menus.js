@@ -1,6 +1,6 @@
 // The rows of the desktop's right-click menus. A row: { kind: 'item'|'radio'|'head'|'rule',
 // label?, params?, action?, checked? }. Labels are i18n keys; DesktopRoot carries out the actions.
-import { openMode } from '../apps/launch'
+import { openMode, toolMode } from '../apps/launch'
 
 const OPEN_IN_ROWS = [['window', 'A window here'], ['tab', 'A new browser tab'], ['self', 'This tab']]
 // the desktop's looks by name (layout/schema.js THEMES)
@@ -25,6 +25,12 @@ export function appMenu(app, layout, { where, owner = false }) {
 		const current = openMode(layout, app)
 		rows.push({ kind: 'rule' }, { kind: 'head', label: 'Open {app} in', params: { app: app.title } })
 		for (const [mode, label] of OPEN_IN_ROWS)
+			rows.push({ kind: 'radio', label, action: `openIn:${mode}`, checked: current === mode })
+	} else if (app.raw?.page) {
+		// a tool with a page of its own: in a window here, or on a tab
+		const current = toolMode(layout, app)
+		rows.push({ kind: 'rule' }, { kind: 'head', label: 'Open {app} in', params: { app: app.title } })
+		for (const [mode, label] of OPEN_IN_ROWS.slice(0, 2))
 			rows.push({ kind: 'radio', label, action: `openIn:${mode}`, checked: current === mode })
 	}
 	rows.push({ kind: 'rule' })
@@ -151,13 +157,15 @@ export function deskMenu(layout, catalog, { panel = true, owner = false } = {}) 
 		folder.items.forEach(ref => placed.add(ref))
 	const rows = [
 		{ kind: 'item', label: 'New folder', action: 'newFolder' },
-		{ kind: 'item', label: 'Arrange icons by name', action: 'arrange' },
+		{ kind: 'item', label: 'View', action: 'more:view', sub: true },
+		{ kind: 'item', label: 'Sort by', action: 'more:sort', sub: true },
+		{ kind: 'item', label: 'Refresh', action: 'refresh' },
 		{ kind: 'rule' },
 		{ kind: 'item', label: 'Change wallpaper', action: 'wallpaper' },
 	]
-	rows.splice(3, 0, ...themeRows(layout), { kind: 'rule' })
+	rows.splice(5, 0, ...themeRows(layout), { kind: 'rule' })
 	if (owner)
-		rows.splice(2, 0, { kind: 'item', label: 'Apps…', action: 'more:apps' })
+		rows.splice(4, 0, { kind: 'item', label: 'Apps…', action: 'more:apps' })
 	if (layout.wallpaper === 'mine')
 		rows.push({ kind: 'item', label: 'Use the night scene', action: 'scene' })
 	// the panel is offered only to an account that reads the box's figures
@@ -173,4 +181,28 @@ export function deskMenu(layout, catalog, { panel = true, owner = false } = {}) 
 			rows.push({ kind: 'item', label: app.title, raw: app.kind !== 'tool', action: `add:${app.ref}` })
 	}
 	return rows
+}
+
+/**
+ * The desktop's View menu, as on Windows.
+ * @param {object} layout the account's layout
+ * @returns {object[]} menu rows
+ */
+export function viewMenu(layout) {
+	return [
+		{ kind: 'head', label: 'View' },
+		{ kind: 'check', label: 'Auto arrange icons', action: 'view:autoArrange', checked: layout.view.autoArrange },
+		{ kind: 'check', label: 'Show desktop icons', action: 'view:icons', checked: layout.view.icons },
+	]
+}
+
+/**
+ * @returns {object[]} the desktop's Sort by menu, as on Windows
+ */
+export function sortMenu() {
+	return [
+		{ kind: 'head', label: 'Sort by' },
+		{ kind: 'item', label: 'Name', action: 'sort:name' },
+		{ kind: 'item', label: 'Item type', action: 'sort:type' },
+	]
 }

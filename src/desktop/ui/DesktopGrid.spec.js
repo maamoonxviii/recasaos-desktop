@@ -87,11 +87,13 @@ describe('the icons on the desktop', () => {
 		wrapper.vm.endDrag()
 	})
 
-	it('marks an app with its badge, in words for those who cannot see it', () => {
-		const wrapper = grid({ badges: { frigate: { kind: 'stopped', words: '{app} is stopped' } } })
+	it('says a stopped app in words, its grey tile needing no mark, and marks an update with an arrow', () => {
+		const wrapper = grid({ badges: { frigate: { kind: 'stopped', words: '{app} is stopped' }, jellyfin: { kind: 'update', words: 'An update is ready for {app}' } } })
 		const icon = wrapper.findAll('.dk-icon')[2]
-		expect(icon.find('.dk-badge').classes()).toContain('is-stopped')
+		expect(icon.find('.dk-badge').exists()).toBe(false)
 		expect(icon.attributes('title')).toContain('{app} is stopped')
+		const updated = wrapper.findAll('.dk-icon').find(i => i.attributes('title').includes('An update'))
+		expect(updated.find('.dk-badge.is-update svg').exists()).toBe(true)
 	})
 
 	it('says an icon\'s badge in its accessible name', () => {
@@ -103,5 +105,17 @@ describe('the icons on the desktop', () => {
 		const wrapper = grid({ selected: '1' })
 		await wrapper.findAll('.dk-icon')[2].trigger('keydown', { key: 'Enter' })
 		expect(wrapper.emitted('open')[0][0]).toMatchObject({ id: '3' })
+	})
+})
+
+describe('one click or two', () => {
+	it('opens a folder at one click, as on a phone, and only selects an app', async () => {
+		const wrapper = grid()
+		const icons = wrapper.findAll('.dk-icon')
+		await icons[1].trigger('click')
+		expect(wrapper.emitted('open')).toEqual([[items[1]]])
+		await icons[0].trigger('click')
+		expect(wrapper.emitted('open')).toHaveLength(1)
+		expect(wrapper.emitted('select').map(call => call[0])).toEqual(['2', '1'])
 	})
 })
