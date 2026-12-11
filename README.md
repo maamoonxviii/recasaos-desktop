@@ -4,6 +4,13 @@
 
 [Support ReCasaOS](https://github.com/ReCasaOS/.github/blob/main/FUNDING.md)
 
+> **Desktop mode.** This fork adds a second look to the dashboard: a desktop with icons, folders,
+> windows, a taskbar and a Start menu, and a home screen on a phone. Each account turns it on for
+> itself; the Classic dashboard stays the default. What it does and how it fits in:
+> [docs/desktop-mode](docs/desktop-mode/README.md).
+>
+> ![Desktop mode](docs/desktop-mode/screenshots/desktop.png)
+
 # CasaOS-UI
 
 > **Not affiliated with IceWhale.** An independent, community-maintained distribution of CasaOS, not produced or endorsed by Shanghai IceWhale Technology Limited. CASAOS is their trademark, used here only to say what this is a release of. The original project is [IceWhaleTech/CasaOS](https://github.com/IceWhaleTech/CasaOS); report problems with this distribution at [ReCasaOS/CasaOS/issues](https://github.com/ReCasaOS/CasaOS/issues).
